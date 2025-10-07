@@ -1,0 +1,287 @@
+//User.java
+
+package com.examly.springapp.model;
+
+import javax.persistence.*;
+import java.util.List;
+
+@Entity
+public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long userId;
+
+    private String username;
+    private String email;
+
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
+    private List<Post> posts;
+
+    public Long getUserId() { return userId; }
+    public void setUserId(Long userId) { this.userId = userId; }
+
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public List<Post> getPosts() { return posts; }
+    public void setPosts(List<Post> posts) { this.posts = posts; }
+}
+
+//Post.java
+
+package com.examly.springapp.model;
+
+import javax.persistence.*;
+
+@Entity
+public class Post {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long postId;
+
+    private String title;
+    private String content;
+
+    @ManyToOne
+    @JoinColumn(name = "user_id")
+    private User user;
+
+    public Long getPostId() { return postId; }
+    public void setPostId(Long postId) { this.postId = postId; }
+
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
+
+    public String getContent() { return content; }
+    public void setContent(String content) { this.content = content; }
+
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
+}
+
+
+//UserRepository.java
+
+package com.examly.springapp.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import com.examly.springapp.model.User;
+
+public interface UserRepository extends JpaRepository<User, Long> {
+}
+
+
+//PostRepository.java
+
+package com.examly.springapp.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import com.examly.springapp.model.Post;
+
+public interface PostRepository extends JpaRepository<Post, Long> {
+}
+
+
+//UserService.java
+
+package com.examly.springapp.service;
+
+import java.util.List;
+import com.examly.springapp.model.User;
+
+public interface UserService {
+    User addUser(User user);
+    User getUserById(Long id);
+    List<User> getAllUsers();
+}
+
+
+//PostService.java
+
+package com.examly.springapp.service;
+
+import java.util.List;
+import com.examly.springapp.model.Post;
+
+public interface PostService {
+    Post addPost(Long userId, Post post);
+    Post getPostById(Long id);
+    List<Post> getAllPosts();
+    Post updatePost(Long id, Post post);
+}
+
+
+//UserServiceImpl.java
+
+package com.examly.springapp.service;
+
+import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import com.examly.springapp.model.User;
+import com.examly.springapp.repository.UserRepository;
+
+@Service
+public class UserServiceImpl implements UserService {
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Override
+    public User addUser(User user) {
+        return userRepository.save(user);
+    }
+
+    @Override
+    public User getUserById(Long id) {
+        return userRepository.findById(id).orElse(null);
+    }
+
+    @Override
+    public List<User> getAllUsers() {
+        return userRepository.findAll();
+    }
+}
+
+
+//PostServiceImpl.java
+
+package com.examly.springapp.service;
+
+import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import com.examly.springapp.model.Post;
+import com.examly.springapp.model.User;
+import com.examly.springapp.repository.PostRepository;
+import com.examly.springapp.repository.UserRepository;
+
+@Service
+public class PostServiceImpl implements PostService {
+
+    @Autowired
+    private PostRepository postRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Override
+    public Post addPost(Long userId, Post post) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (user != null) {
+            post.setUser(user);
+            return postRepository.save(post);
+        }
+        return null;
+    }
+
+    @Override
+    public Post getPostById(Long id) {
+        return postRepository.findById(id).orElse(null);
+    }
+
+    @Override
+    public List<Post> getAllPosts() {
+        return postRepository.findAll();
+    }
+
+    @Override
+    public Post updatePost(Long id, Post post) {
+        Post existing = postRepository.findById(id).orElse(null);
+        if (existing != null) {
+            existing.setTitle(post.getTitle());
+            existing.setContent(post.getContent());
+            return postRepository.save(existing);
+        }
+        return null;
+    }
+}
+
+
+//UserController.java
+
+package com.examly.springapp.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import com.examly.springapp.model.User;
+import com.examly.springapp.service.UserService;
+
+import java.util.List;
+
+@RestController
+public class UserController {
+
+    @Autowired
+    private UserService userService;
+
+    @PostMapping("/user")
+    public ResponseEntity<User> addUser(@RequestBody User user) {
+        User savedUser = userService.addUser(user);
+        return new ResponseEntity<>(savedUser, HttpStatus.CREATED);
+    }
+
+    @GetMapping("/user/{id}")
+    public ResponseEntity<User> getUser(@PathVariable Long id) {
+        User user = userService.getUserById(id);
+        return new ResponseEntity<>(user, HttpStatus.OK);
+    }
+
+    @GetMapping("/user")
+    public ResponseEntity<List<User>> getAllUsers() {
+        return new ResponseEntity<>(userService.getAllUsers(), HttpStatus.OK);
+    }
+}
+
+
+//PostController.java
+
+package com.examly.springapp.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import com.examly.springapp.model.Post;
+import com.examly.springapp.service.PostService;
+
+import java.util.List;
+
+@RestController
+public class PostController {
+
+    @Autowired
+    private PostService postService;
+
+    @PostMapping("/post/user/{userId}")
+    public ResponseEntity<Post> addPost(@PathVariable Long userId, @RequestBody Post post) {
+        Post createdPost = postService.addPost(userId, post);
+        return new ResponseEntity<>(createdPost, HttpStatus.CREATED);
+    }
+
+    @GetMapping("/post/{id}")
+    public ResponseEntity<Post> getPostById(@PathVariable Long id) {
+        Post post = postService.getPostById(id);
+        return new ResponseEntity<>(post, HttpStatus.OK);
+    }
+
+    @GetMapping("/post")
+    public ResponseEntity<List<Post>> getAllPosts() {
+        return new ResponseEntity<>(postService.getAllPosts(), HttpStatus.OK);
+    }
+
+    @PutMapping("/post/{id}")
+    public ResponseEntity<Post> updatePost(@PathVariable Long id, @RequestBody Post post) {
+        Post updated = postService.updatePost(id, post);
+        return new ResponseEntity<>(updated, HttpStatus.OK);
+    }
+}
+
+
